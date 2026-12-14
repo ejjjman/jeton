@@ -84,9 +84,52 @@ textarea{min-height:64px;height:64px;resize:vertical;font-size:16px;line-height:
 .none[aria-pressed=true]{border-color:var(--acc);background:var(--accs)}
 .hint{font-size:11.5px;color:var(--mut);margin:5px 0 0;line-height:1.35}
 .grp{border-top:1px solid var(--line);margin-top:10px;padding-top:2px}
+.msw{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:8px 10px;border-bottom:1px solid var(--line);flex:none}
+.msw button{border:1px solid var(--line);background:var(--pan);border-radius:18px;height:34px;font-weight:800;font-size:13px;color:var(--mut)}
+.msw button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+#manual{display:flex;flex-direction:column;min-height:0;flex:1}#manual[hidden]{display:none}
+.gbtn{width:100%;height:44px;border:0;border-radius:22px;background:var(--acc);color:#fff;font-weight:800;font-size:15px;margin-top:10px}
+.gbtn:disabled{opacity:.55;cursor:default}
+.mood{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.mood div{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--soft)}
+.mood img{width:100%;height:100%;object-fit:cover;display:block}
+.mood button{position:absolute;top:2px;right:2px;width:18px;height:18px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:11px;line-height:18px;padding:0}
+.gres{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.gres button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:4px;text-align:left;position:relative}
+.gres button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--accs)}
+.gres img{width:100%;aspect-ratio:3/2;object-fit:contain;display:block;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/12px 12px;border-radius:8px}
+.gres small{display:block;font-size:11px;color:var(--mut);padding:3px 4px 1px}
+.gres .wait{aspect-ratio:3/2;display:grid;place-items:center;font-size:12px;color:var(--mut);background:var(--soft);border-radius:8px}
 </style>
 <main>
 <aside>
+ <div class="msw" id="msw"><button data-m="gen" aria-pressed="true">Генерация</button><button data-m="man" aria-pressed="false">Ручной режим</button></div>
+ <div class="pane" id="genPane">
+  <h3>1 · Форма и размер</h3>
+  <div class="cards" id="gShapes"></div>
+  <label class="sel"><span>Размер</span><select id="gSize"></select></label>
+  <label class="sel" id="gOriL"><span>Положение</span><select id="gOri"><option value="h">Горизонтально</option><option value="v">Вертикально</option></select></label>
+  <label class="sel"><span>Отверстие</span><select id="gHole"><option value="side">Сбоку / сверху</option><option value="none">Без отверстия</option></select></label>
+  <h3>2 · Мудборд <span style="font-weight:600">(необязательно)</span></h3>
+  <div id="mood" class="mood"></div>
+  <label class="up" id="dropMood"><b>Добавить картинки</b> до 6 штук<input type="file" id="fMood" accept=".png,.jpg,.jpeg,.webp" multiple hidden></label>
+  <h3>3 · Что сделать</h3>
+  <textarea id="gDesc" placeholder="Например: красиво напиши «Москва», каллиграфия, вокруг лавровые ветки и звезда" style="height:78px;font-size:14px;font-weight:500"></textarea>
+  <div class="row2" style="margin-top:6px">
+   <label class="sel" style="grid-template-columns:1fr"><span>Вариантов</span><select id="gN"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+   <label class="sel" style="grid-template-columns:1fr"><span>Качество</span><select id="gQ"><option value="medium">Обычное</option><option value="high" selected>Высокое</option></select></label>
+  </div>
+  <button class="gbtn" id="gGo">Сгенерировать</button>
+  <div id="gStat" class="hint" style="min-height:18px"></div>
+  <div id="gRes" class="gres"></div>
+  <details class="grp" style="border-top:1px solid var(--line);margin-top:10px"><summary style="font-size:12.5px;font-weight:800;padding:8px 0;cursor:pointer">Промпт и ключ API</summary>
+   <textarea id="gPrompt" style="height:120px;font-size:12px;font-weight:500" placeholder="Соберётся автоматически. Можно поправить вручную."></textarea>
+   <label class="ck"><input type="checkbox" id="gOwnPrompt"> Использовать мой промпт как есть</label>
+   <label class="sel" style="grid-template-columns:1fr"><span>Ключ API МиксМедиа (хранится только в этом браузере)</span><input id="gKey" type="password" autocomplete="off" placeholder="sk-aim-…" style="background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:14px;width:100%"></label>
+   <p class="hint">Генерации списываются с баланса того, чей ключ. Сменить ключ — вставьте другой.</p>
+  </details>
+ </div>
+ <div id="manual" hidden>
  <div class="tabs" role="tablist">
   <button role="tab" data-t="shape" aria-selected="true">Форма</button>
   <button role="tab" data-t="txt" aria-selected="false">Надпись</button>
@@ -146,7 +189,12 @@ textarea{min-height:64px;height:64px;resize:vertical;font-size:16px;line-height:
    <h3 id="trH">Перевод картинки в контур</h3>
    <label class="sl"><span>Порог яркости</span><output></output><input type="range" id="thr" min="10" max="245" step="1"></label>
    <label class="ck" id="invL"><input type="checkbox" id="inv"> Инвертировать (светлое — металл)</label>
-   <p class="hint" id="photoHint" hidden>Порог: левее — меньше металла (тоньше), правее — больше. Толщина линий тоже подправляет результат. Надпись в этом режиме не используется — всё берётся с фото.</p>
+   <div id="ownBox" hidden>
+    <label class="sel"><span>Размер</span><select id="ownSize"></select></label>
+    <label class="sel"><span>Подгонка</span><select id="ownFit"><option value="exact">Точно в размер</option><option value="width">По ширине, пропорции картинки</option></select></label>
+    <label class="ck"><input type="checkbox" id="persp"> Фото под углом — выпрямить перспективу</label>
+   </div>
+   <p class="hint" id="photoHint" hidden>Форма, рамка, отверстие и узор берутся с картинки как есть и подгоняются под выбранный размер. Порог: левее — тоньше металл, правее — толще. Надпись в этом режиме не используется.</p>
   </div>
  </div>
 
@@ -182,6 +230,7 @@ textarea{min-height:64px;height:64px;resize:vertical;font-size:16px;line-height:
   <label class="ck"><input type="checkbox" id="close"> Заливать прорези уже минимальной</label>
   </div>
  </div>
+</div>
 </aside>
 
 <style>
@@ -524,6 +573,52 @@ function photoTag(img,sens){const{w,h,data}=img,n=w*h;
  const U=uni(loops.map(toC)).map(fromC);
  return{polys:xf(U,([x,y])=>[x/Wd,y/Hd]),ar:lw/lh,full:true,landscape:lw>=lh,quad:[TL,TR,BR,BL]}}
 
+/* ---------- картинка жетона → вектор (форма и узор как на картинке) ---------- */
+function marching(F,w,h,lv){const id=(x,y,v)=>((y+1)*(w+2)+(x+1))*2+v,val=(x,y)=>(x<0||y<0||x>=w||y>=h)?-1:F[y*w+x]-lv;
+ const pt=new Map(),adj=new Map(),link=(a,b)=>{(adj.get(a)||adj.set(a,[]).get(a)).push(b);(adj.get(b)||adj.set(b,[]).get(b)).push(a)};
+ const P=(k,x0,y0,x1,y1,v0,v1)=>{if(!pt.has(k)){const t=v0/(v0-v1);pt.set(k,[x0+(x1-x0)*t,y0+(y1-y0)*t])}return k};
+ for(let y=-1;y<h;y++)for(let x=-1;x<w;x++){const a=val(x,y),b=val(x+1,y),c=val(x+1,y+1),d=val(x,y+1);
+  const cs=(a>0?8:0)|(b>0?4:0)|(c>0?2:0)|(d>0?1:0);if(cs===0||cs===15)continue;
+  const T=()=>P(id(x,y,0),x,y,x+1,y,a,b),Rr=()=>P(id(x+1,y,1),x+1,y,x+1,y+1,b,c),B=()=>P(id(x,y+1,0),x,y+1,x+1,y+1,d,c),L=()=>P(id(x,y,1),x,y,x,y+1,a,d);
+  switch(cs){case 1:case 14:link(L(),B());break;case 2:case 13:link(B(),Rr());break;case 3:case 12:link(L(),Rr());break;case 4:case 11:link(T(),Rr());break;
+   case 6:case 9:link(T(),B());break;case 7:case 8:link(T(),L());break;
+   case 5:if((a+b+c+d)/4>0){link(T(),L());link(B(),Rr())}else{link(T(),Rr());link(L(),B())}break;
+   case 10:if((a+b+c+d)/4>0){link(T(),Rr());link(L(),B())}else{link(T(),L());link(B(),Rr())}break}}
+ const seen=new Set(),loops=[];
+ for(const k of adj.keys()){if(seen.has(k))continue;const lp=[];let prev=-1,cur=k;
+  while(cur!==undefined&&!seen.has(cur)){seen.add(cur);lp.push(pt.get(cur));const nb=adj.get(cur);const nx=nb[0]!==prev?nb[0]:nb[1];prev=cur;cur=nx}
+  if(lp.length>4)loops.push(lp)}
+ return loops}
+function imgTag(img,sens){const{w,h,data}=img,n=w*h;let F=new Float32Array(n),lv;
+ let tr=0;for(let i=0;i<n;i+=5)if(data[i*4+3]<128)tr++;
+ if(tr*5>n*.05){for(let i=0;i<n;i++)F[i]=data[i*4+3]/255;lv=Math.min(.9,Math.max(.1,.5-sens*.4))}
+ else{/* фон — по краям картинки */const bd=[[],[],[]];for(let x=0;x<w;x+=2)for(const y of[0,1,h-2,h-1])for(let c=0;c<3;c++)bd[c].push(data[(y*w+x)*4+c]);for(let y=0;y<h;y+=2)for(const x of[0,1,w-2,w-1])for(let c=0;c<3;c++)bd[c].push(data[(y*w+x)*4+c]);
+  const med=a=>{a.sort((p,q)=>p-q);return a[a.length>>1]},bg=bd.map(med);
+  const lab=(r,g,b)=>{const L=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4},R0=L(r),G0=L(g),B0=L(b),f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;
+   const X=f((.4124*R0+.3576*G0+.1805*B0)/.95047),Y=f(.2126*R0+.7152*G0+.0722*B0),Z=f((.0193*R0+.1192*G0+.9505*B0)/1.08883);return[116*Y-16,500*(X-Y),200*(Y-Z)]};
+  const lb=lab(...bg);for(let i=0;i<n;i++){const q=lab(data[i*4],data[i*4+1],data[i*4+2]);F[i]=Math.hypot(q[0]-lb[0],q[1]-lb[1],q[2]-lb[2])}
+  const hist=new Float64Array(256);for(let i=0;i<n;i++)hist[Math.min(255,F[i]*2.55|0)]++;let sum=0,sB=0,wB=0,best=0,th=0;for(let i=0;i<256;i++)sum+=i*hist[i];
+  for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=i*hist[i];const v=wB*wF*(sB/wB-(sum-sB)/wF)**2;if(v>best){best=v;th=i}}
+  lv=th/2.55*(1-sens*.8)}
+ // лёгкое сглаживание поля
+ {const T=new Float32Array(n);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s2=0,c=0;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const xx=x+i,yy=y+j;if(xx<0||yy<0||xx>=w||yy>=h)continue;s2+=F[yy*w+xx]*(i||j?1:2);c+=i||j?1:2}T[y*w+x]=s2/c}F=T}
+ // главный кусок — его рамка
+ const m=new Uint8Array(n);for(let i=0;i<n;i++)m[i]=F[i]>lv?1:0;const lab2=new Int32Array(n);let bestN=0,bb=null,cur=0;
+ for(let i=0;i<n;i++){if(!m[i]||lab2[i])continue;cur++;let cnt=0,x0=1e9,y0=1e9,x1=-1,y1=-1;const st=[i];lab2[i]=cur;
+  while(st.length){const j=st.pop();cnt++;const x=j%w,y=j/w|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;for(const k of[x>0?j-1:-1,x<w-1?j+1:-1,y>0?j-w:-1,y<h-1?j+w:-1])if(k>=0&&m[k]&&!lab2[k]){lab2[k]=cur;st.push(k)}}
+  if(cnt>bestN){bestN=cnt;bb=[x0,y0,x1+1,y1+1]}}
+ if(!bb||bestN<n*.02)return null;
+ const rdpC=(l,e)=>{let k=0,md=0;for(let i=1;i<l.length;i++){const d=Math.hypot(l[i][0]-l[0][0],l[i][1]-l[0][1]);if(d>md){md=d;k=i}}if(!k)return l;return rdp(l.slice(0,k+1),e).slice(0,-1).concat(rdp(l.slice(k).concat([l[0]]),e).slice(0,-1))};
+ const loops=marching(F,w,h,lv).map(l=>rdpC(l,.3)).filter(l=>{if(l.length<3)return false;const b=bbox([l]);return b.x0>=bb[0]-2&&b.y0>=bb[1]-2&&b.x1<=bb[2]+2&&b.y1<=bb[3]+2&&Math.abs(polyArea(l))>4});
+ if(!loops.length)return null;
+ const bw=bb[2]-bb[0],bh=bb[3]-bb[1];
+ // тип формы по силуэту
+ let outerA=0;for(const l of loops)outerA=Math.max(outerA,Math.abs(polyArea(l)));const fill=outerA/(bw*bh),ar=bw/bh;
+ let kind='rect';if(Math.abs(ar-1)<.08&&fill>.72&&fill<.83)kind='circle';else if(fill>.72&&fill<.83)kind='oval';else if(fill<.76)kind='heart';
+ return{polys:loops.map(l=>l.map(([x,y])=>[(x-bb[0])/bw,(y-bb[1])/bh])),ar,full:true,own:true,kind,landscape:bw>=bh}}
+const SIZES=[{k:'tag50',n:'Жетон 50 × 28',W:50,H:28,f:'rect'},{k:'tag43',n:'Жетон 43 × 24',W:43,H:24,f:'rect'},{k:'rect50',n:'Прямоугольник 50 × 30',W:50,H:30,f:'rect'},
+ {k:'circ30',n:'Круг Ø30',W:30,H:30,f:'circle'},{k:'circ35',n:'Круг Ø35',W:35,H:35,f:'circle'},{k:'oval40',n:'Овал 40 × 30',W:40,H:30,f:'oval'},{k:'heart35',n:'Сердце 35 × 32',W:35,H:32,f:'heart'},{k:'own',n:'Свой размер',W:0,H:0}];
+
 /* ---------- встроенные рисунки (в единичных координатах) ---------- */
 function norm(ps){const b=bbox(ps),s=Math.max(b.w,b.h);return{polys:xf(ps,([x,y])=>[(x-b.x0)/s,(y-b.y0)/s]),ar:b.w/b.h}}
 function starP(){const p=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?0.19:0.5;p.push([.5+r*Math.cos(a),.5+r*Math.sin(a)])}return norm([p])}
@@ -545,7 +640,29 @@ const pics={heartIn:{n:'Сердечко с вырезом',...heartIn()},star:{
 let uploaded=null;/* {img, name} */
 
 /* ---------- build ---------- */
+function finishBuild(S,P,W,H,outer,holeC,weld){
+ const bridges=[];
+ for(let k=0;k<6;k++){const t=op(CT.ctUnion,S,null,true);if(!floating(t))break;const a=connect(t,P.bridge);if(!a.length)break;bridges.push(...a);S=uni(S,a);if(holeC)S=diff(S,holeC);S=weld(S)}
+ if(P.deburr>0){const r=P.deburr;S=off(off(S,-r),r);S=off(off(S,r),-r);if(holeC)S=diff(S,holeC)}
+ S=C.Clipper.CleanPolygons(S,SC*0.002);
+ S=S.filter(p=>area(p)>.01);
+ const tree=op(CT.ctUnion,S,null,true),tiny=m=>p=>area(p)>m*m*.35;
+ const thin=diff(S,off(off(S,-P.minW/2),P.minW/2)).filter(tiny(P.minW));
+ let narrow=[];if(outer){const E=diff(outer,S);narrow=diff(E,off(off(E,-P.minG/2),P.minG/2)).filter(tiny(P.minG))}
+ const contours=[],parts=[];walk(tree,n=>{n._i=contours.length;contours.push({p:fromC(n.Contour()),hole:n.IsHole()})});
+ walk(tree,n=>{if(!n.IsHole())parts.push({o:n._i,h:n.Childs().map(c=>c._i)})});
+ let len=0;for(const{p}of contours)for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];len+=Math.hypot(q[0]-p[i][0],q[1]-p[i][1])}
+ return{tol:P.tol,W,H,parts,contours,bridges:bridges.map(fromC),thin:thin.map(fromC),narrow:narrow.map(fromC),left:floating(tree),len,bb:bbox(contours.map(c=>c.p)),empty:!contours.length}}
+/* деталь целиком с картинки: своя форма, свой размер */
+function buildOwn(P,pic){const W=P.W,H=P.H;
+ let S=[];{const c=new C.Clipper();c.AddPaths(pic.polys.map(p=>toC(p.map(([x,y])=>[x*W,y*H]))),PT.ptSubject,true);const so=new C.Paths();c.Execute(CT.ctUnion,so,C.PolyFillType.pftEvenOdd,C.PolyFillType.pftEvenOdd);S=so}
+ if(P.picBold)S=off(S,P.picBold);
+ const weld=()=>{if(P.weld>0)S=off(off(S,P.weld),-P.weld);S=S.filter(p=>area(p)>.01)};weld();
+ if(P.minHole>0){const t=op(CT.ctUnion,S,null,true),sm=[];walk(t,n=>{if(n.IsHole()&&area(n.Contour())<P.minHole)sm.push(n.Contour())});if(sm.length)S=uni(S,sm)}
+ const t=op(CT.ctUnion,S,null,true);let outer=null;for(const n of t.Childs())if(!outer||area(n.Contour())>area(outer[0]))outer=[n.Contour()];
+ return finishBuild(S,{...P,deburr:Math.min(P.deburr,.03)},W,H,outer,null,x=>{S=x;weld();return S})}
 function build(P){P={...P,mode:'ajur',ring:true};
+ {const pic0=P.pic==='up'?(uploaded&&uploaded.tr):null;if(pic0&&pic0.own)return buildOwn(P,pic0)}
  const fset=fonts[P.font]?.list||Object.values(fonts)[0].list,W=P.W,H=P.H,frame=P.shape!=='none',b=frame?P.border:0,plate=P.mode==='plate';
  const op0=shapePts(P),outer=op0?[toC(op0)]:null;
  const ov=frame&&!plate?P.ov:0,pad=P.pad+(plate?Math.max(0.6,P.minW):0);
@@ -614,18 +731,7 @@ function build(P){P={...P,mode:'ajur',ring:true};
  S=S.filter(p=>area(p)>.01);return S};
  if(FT)stageS(fillText(FT.tx,fset,FT.env,P));
  else stageS(content);
- const bridges=[];
- for(let k=0;k<6;k++){const t=op(CT.ctUnion,S,null,true);if(!floating(t))break;const a=connect(t,P.bridge);if(!a.length)break;bridges.push(...a);S=uni(S,a);if(holeC)S=diff(S,holeC);weld()}
- if(P.deburr>0){const r=P.deburr;S=off(off(S,-r),r);S=off(off(S,r),-r);if(holeC)S=diff(S,holeC)}
- S=C.Clipper.CleanPolygons(S,SC*0.002);
- S=S.filter(p=>area(p)>.01);
- const tree=op(CT.ctUnion,S,null,true),tiny=m=>p=>area(p)>m*m*.35;
- const thin=diff(S,off(off(S,-P.minW/2),P.minW/2)).filter(tiny(P.minW));
- let narrow=[];if(outer){const E=diff(outer,S);narrow=diff(E,off(off(E,-P.minG/2),P.minG/2)).filter(tiny(P.minG))}
- const contours=[],parts=[];walk(tree,n=>{n._i=contours.length;contours.push({p:fromC(n.Contour()),hole:n.IsHole()})});
- walk(tree,n=>{if(!n.IsHole())parts.push({o:n._i,h:n.Childs().map(c=>c._i)})});
- let len=0;for(const{p}of contours)for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];len+=Math.hypot(q[0]-p[i][0],q[1]-p[i][1])}
- return{tol:P.tol,W,H,parts,contours,bridges:bridges.map(fromC),thin:thin.map(fromC),narrow:narrow.map(fromC),left:floating(tree),len,bb:bbox(contours.map(c=>c.p)),empty:!contours.length}}
+ return finishBuild(S,P,W,H,outer,holeC,x=>{S=x;weld();return S})}
 
 /* ---------- export ---------- */
 /* упрощение контура: прямые → один отрезок, дуги → одна дуга (bulge) */
@@ -695,8 +801,8 @@ function zip(name,text){const d=new TextEncoder().encode(text),nm=new TextEncode
 
 /* ---------- state ---------- */
 const NUM=['tDy','tDx','tScale','deburr','tol','maxStretch','wrap','smooth','edgeCut','maxTight','bal','weld','thick','W','H','R','border','holeD','ov','pad','track','gap','bold','bridge','minW','minG','minHole','picShare','picScale','picDy','picBold','thr'];
-const CHK=['center','autoTrack','fill','glyphFill','fitW','fitH','close','inv'],SEL=['font','hole','holePos','picPos','mat'];
-const DEF={center:true,tDy:0,tDx:0,tScale:100,deburr:.05,tol:.02,maxStretch:1.7,wrap:1,smooth:4,edgeCut:.3,maxTight:6,autoTrack:true,fill:true,glyphFill:true,ring:true,bal:.5,weld:.3,thick:1.5,mat:'steel',mode:'ajur',shape:'tag',shapeKey:'tag',W:24,H:43,R:21.5,border:1.4,hole:'slot',holePos:'top',holeD:1.8,pic:'none',picPos:'top',picShare:45,picScale:100,picDy:0,picBold:0,thr:128,inv:false,
+const CHK=['persp','center','autoTrack','fill','glyphFill','fitW','fitH','close','inv'],SEL=['font','hole','holePos','picPos','mat','ownSize','ownFit'];
+const DEF={persp:false,ownSize:'tag50',ownFit:'exact',center:true,tDy:0,tDx:0,tScale:100,deburr:.05,tol:.02,maxStretch:1.7,wrap:1,smooth:4,edgeCut:.3,maxTight:6,autoTrack:true,fill:true,glyphFill:true,ring:true,bal:.5,weld:.3,thick:1.5,mat:'steel',mode:'ajur',shape:'tag',shapeKey:'tag',W:24,H:43,R:21.5,border:1.4,hole:'slot',holePos:'top',holeD:1.8,pic:'none',picPos:'top',picShare:45,picScale:100,picDy:0,picBold:0,thr:128,inv:false,
  text:'Выбор\nпервых',font:'russo-one',fitW:true,fitH:false,ov:0.5,pad:0,track:0,gap:0.6,bold:0,bridge:0.8,minW:0.5,minG:0.4,minHole:0.3,close:true};
 const PRESETS=[
  {n:'Саша ♥ Наташа',s:{pic:'heartIn',picPos:'bottom',picShare:27,picScale:100,picDy:0,picBold:0,text:'САША\nНАТАША',font:'kurale',fill:true,glyphFill:true,bal:0,track:0,gap:-.4,bold:.08,weld:.3}},
@@ -709,8 +815,8 @@ function syncUI(){
  for(const k of NUM)$(k).value=S[k];for(const k of CHK)$(k).checked=!!S[k];for(const k of SEL){$(k).value=S[k]}$('text').value=S.text;
  for(const b of $('shapes').children)b.setAttribute('aria-pressed',b.dataset.k===S.shapeKey);
  for(const b of $('pics').children)b.setAttribute('aria-pressed',b.dataset.k===S.pic);
- $('picNone').setAttribute('aria-pressed',S.pic==='none');for(const id of['fitW','fitH','pad'])$(id).closest('label').hidden=S.fill&&id!=='pad';$('traceBox').hidden=S.pic!=='up';{const ph=!!(uploaded&&uploaded.photo&&S.pic==='up');$('invL').hidden=ph;$('photoHint').hidden=!ph;$('trH').textContent=ph?'Распознавание фото':'Перевод картинки в контур'}
- $('picShare').closest('label').hidden=S.picPos==='bg';updOut()}
+ $('picNone').setAttribute('aria-pressed',S.pic==='none');for(const id of['fitW','fitH','pad'])$(id).closest('label').hidden=S.fill&&id!=='pad';$('traceBox').hidden=S.pic!=='up';{const ph=!!(uploaded&&uploaded.photo&&S.pic==='up');$('invL').hidden=ph;$('photoHint').hidden=!ph;$('ownBox').hidden=!ph;const own=ph&&uploaded.tr&&uploaded.tr.own;for(const id of['picPos','picScale','picDy','picShare'])$(id).closest('label').hidden=own||(id==='picShare'&&S.picPos==='bg');$('trH').textContent=ph?'Распознавание фото':'Перевод картинки в контур'}
+ updOut()}
 function updOut(){for(const i of document.querySelectorAll('.sl input')){const st=String(i.step),d=st.includes('.')?st.split('.')[1].length:0,o=i.parentElement.querySelector('output');if(o)o.textContent=(+i.value).toFixed(Math.min(d,3))}}
 function readUI(){for(const k of NUM){const v=parseFloat($(k).value);S[k]=isFinite(v)?v:0}for(const k of CHK)S[k]=$(k).checked;for(const k of SEL)S[k]=$(k).value;S.text=$('text').value}
 
@@ -723,12 +829,13 @@ $('shapes').innerHTML=SHAPES.map(s=>`<button class="card" data-k="${s.key||s.id}
  `<button class="card" data-k="custom" id="customCard" hidden><div class="th" id="customTh"></div><b>Своя форма</b><small>из файла</small></button>`;
 function picCards(){$('pics').innerHTML=Object.entries(pics).map(([k,p])=>`<button class="card" data-k="${k}"><div class="th">${th(p.polys)}</div><b>${p.n}</b></button>`).join('')+
  (uploaded&&uploaded.tr?`<button class="card" data-k="up"><div class="th">${th(uploaded.tr.polys)}</div><b>${esc(uploaded.name)}</b><small>загружен</small></button>`:'')}
+$('ownSize').innerHTML=SIZES.map(z=>`<option value="${z.k}">${z.n}</option>`).join('');
 picCards();
 $('presets').innerHTML=PRESETS.map((p,i)=>`<button class="card" data-i="${i}"><b style="padding:9px 8px">${p.n}</b></button>`).join('');
 
 /* ---------- render ---------- */
 let R=null,timer=null,view=null;
-const gsum=()=>({shape:(SHAPES.find(s=>(s.key||s.id)===S.shapeKey)||{n:'Своя форма'}).n});
+const gsum=()=>({shape:(S.pic==='up'&&uploaded&&uploaded.tr&&uploaded.tr.own)?'Жетон с картинки':(SHAPES.find(s=>(s.key||s.id)===S.shapeKey)||{n:'Своя форма'}).n});
 /* ---------- 3D превью ---------- */
 const MATS={steel:{c:0xc4c9ce,r:.22,m:1},silver:{c:0xeeeeee,r:.16,m:1},brass:{c:0xd9b46a,r:.28,m:1},gold:{c:0xf0c75e,r:.2,m:1},black:{c:0x2e3135,r:.38,m:.85}};
 let T3=null;
@@ -809,7 +916,7 @@ const sched=()=>{clearTimeout(timer);timer=setTimeout(run,160)};
 
 /* ---------- events ---------- */
 for(const b of document.querySelectorAll('.tabs button'))b.onclick=()=>{for(const x of document.querySelectorAll('.tabs button'))x.setAttribute('aria-selected',x===b);for(const p of document.querySelectorAll('[data-p]'))p.hidden=p.dataset.p!==b.dataset.t};
-document.querySelector('aside').addEventListener('input',e=>{if(e.target.type==='file')return;updOut();if(e.target.id==='thr'||e.target.id==='inv'){retrace();return}sched()});
+document.querySelector('aside').addEventListener('input',e=>{if(e.target.type==='file')return;updOut();if(['ownSize','ownFit','persp'].includes(e.target.id)){readUI();retrace('size');syncUI();return}if(e.target.id==='thr'||e.target.id==='inv'){retrace();return}sched()});
 document.querySelector('aside').addEventListener('change',e=>{if(['picPos','fill'].includes(e.target.id)){readUI();syncUI()}});
 $('shapes').onclick=e=>{const b=e.target.closest('.card');if(!b)return;readUI();const k=b.dataset.k;
  if(k==='custom'){S.shape='custom';S.shapeKey='custom';if(customShape){S.H=+(S.W*customShape.ar).toFixed(1)}}else{const s=SHAPES.find(s=>(s.key||s.id)===k);Object.assign(S,s.d,{shape:s.id,shapeKey:k})}
@@ -827,15 +934,20 @@ const msg=t=>$('msg').textContent=t;
 async function takePic(file){if(!file)return;msg('Перевожу в контур…');
  try{const img=await loadImg(file);uploaded={img,name:file.name.replace(/\.[^.]+$/,'')};readUI();S.pic='up';S.inv=false;S.thr=128;syncUI();retrace(true)}
  catch(err){msg('Не получилось: '+err.message)}}
-function retrace(force){if(!uploaded)return;readUI();uploaded.tr=uploaded.photo?photoTag(uploaded.img,(S.thr-128)/128*.9):traceImg(uploaded.img,S.thr,S.inv);picCards();syncUI();
+function retrace(force){if(!uploaded)return;readUI();uploaded.tr=uploaded.photo?vecPhoto(uploaded.img,(S.thr-128)/128*.9):traceImg(uploaded.img,S.thr,S.inv);if(uploaded.photo&&uploaded.tr&&uploaded.tr.own&&force==='size')applyOwnSize(uploaded.tr);picCards();syncUI();
  if(!uploaded.tr){msg('На картинке не найдено тёмных областей — поменяйте порог или включите инверсию');}else msg('Картинка переведена в контур: '+uploaded.name);run()}
 $('fPic').onchange=e=>takePic(e.target.files[0]);
-async function takePhoto(file){if(!file)return;msg('Ищу жетон на фото…');
- try{const img=await loadImg(file,1400,true);readUI();S.thr=128;S.inv=false;S.picBold=0;const tr=photoTag(img,0);
-  if(!tr)throw new Error('не удалось найти жетон — нужен контрастный фон (ткань, стол)');
-  uploaded={img,name:file.name.replace(/\.[^.]+$/,''),photo:true,tr};S.pic='up';S.weld=0;S.close=false;S.minHole=.1;S.deburr=.03;
-  if(tr.landscape!==(S.W>=S.H)){const t=S.W;S.W=S.H;S.H=t;S.holePos=tr.landscape?'left':'top';view=null}
-  picCards();syncUI();run();msg('Жетон распознан и переведён в вектор. Подправьте порог или толщину, если нужно.')}
+function applyOwnSize(tr){const z=SIZES.find(z=>z.k===S.ownSize);
+ if(z&&z.W){let W=z.W,H=z.H;if((W>=H)!==tr.landscape&&W!==H){const t=W;W=H;H=t}S.W=W;S.H=H}
+ if(S.ownFit==='width')S.H=+(S.W/tr.ar).toFixed(2);view=null}
+function vecPhoto(img,sens){return S.persp?photoTag(img,sens):imgTag(img,sens)}
+async function takePhoto(file){if(!file)return;msg('Перевожу картинку в вектор…');
+ try{const img=await loadImg(file,2200,true);readUI();S.thr=128;S.inv=false;S.picBold=0;S.persp=false;
+  const tr=vecPhoto(img,0);if(!tr)throw new Error('не нашёл жетон — нужен однотонный или прозрачный фон');
+  uploaded={img,name:file.name.replace(/\.[^.]+$/,''),photo:true,tr};S.pic='up';S.weld=0;S.close=false;S.minHole=.05;S.deburr=.02;S.tol=.01;
+  if(tr.own){S.ownSize=(SIZES.find(z=>z.f===tr.kind)||SIZES[0]).k;applyOwnSize(tr)}
+  else if(tr.landscape!==(S.W>=S.H)){const t=S.W;S.W=S.H;S.H=t;S.holePos=tr.landscape?'left':'top';view=null}
+  picCards();syncUI();run();msg('Готово: '+(tr.own?'форма и узор взяты с картинки, размер '+S.W+' × '+S.H+' мм.':'жетон распознан и выпрямлен.'))}
  catch(err){msg('Не получилось: '+err.message)}}
 $('fPhoto').onchange=e=>takePhoto(e.target.files[0]);
 {const el=$('dropPhoto');el.addEventListener('dragover',e=>{e.preventDefault();el.classList.add('on')});el.addEventListener('dragleave',()=>el.classList.remove('on'));
@@ -852,6 +964,68 @@ for(const id of['dropPic','dropShape']){const el=$(id);
  el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('on');const f=e.dataTransfer.files[0];if(!f)return;if(id==='dropPic')takePic(f);else{const dt=new DataTransfer();dt.items.add(f);$('fShape').files=dt.files;$('fShape').onchange({target:$('fShape')})}})}
 document.addEventListener('dragover',e=>e.preventDefault());
 document.addEventListener('drop',e=>{if(e.defaultPrevented)return;e.preventDefault();const f=e.dataTransfer?.files[0];if(f&&/image|svg/.test(f.type))takePic(f)});
+
+/* ---------- генерация через МиксМедиа ---------- */
+const MM='https://mixmedia.tech/api/v1';
+const GSH=[{k:'rect',n:'Жетон',sizes:['tag50','tag43','rect50']},{k:'circle',n:'Круг',sizes:['circ30','circ35']},{k:'oval',n:'Овал',sizes:['oval40']},{k:'heart',n:'Сердце',sizes:['heart35']}];
+const G={shape:'rect',mood:[],res:[],busy:false};
+try{$('gKey').value=localStorage.getItem('mmkey')||''}catch(e){}
+$('gKey').onchange=()=>{try{localStorage.setItem('mmkey',$('gKey').value.trim())}catch(e){}};
+const gth={rect:th([tagShape(50,28,30)]),circle:th([oval(15,15,15,15)]),oval:th([oval(20,15,20,15)]),heart:th([heart(35,32)])};
+function gRender(){$('gShapes').innerHTML=GSH.map(s=>`<button class="card" data-k="${s.k}" aria-pressed="${s.k===G.shape}"><div class="th">${gth[s.k]}</div><b>${s.n}</b></button>`).join('');
+ const sh=GSH.find(s=>s.k===G.shape),cur=$('gSize').value;$('gSize').innerHTML=sh.sizes.map(k=>{const z=SIZES.find(z=>z.k===k);return`<option value="${k}">${z.n.replace(/^Жетон |^Прямоугольник /,m=>m)}</option>`}).join('');
+ if(sh.sizes.includes(cur))$('gSize').value=cur;$('gOriL').hidden=G.shape==='circle'||G.shape==='heart';
+ $('mood').innerHTML=G.mood.map((m,i)=>`<div><img src="${m.url}" alt=""><button data-i="${i}" aria-label="Убрать">×</button></div>`).join('');
+ if(!$('gOwnPrompt').checked)$('gPrompt').value=gPrompt()}
+function gDims(){const z=SIZES.find(z=>z.k===$('gSize').value)||SIZES[0];let W=z.W,H=z.H;const v=$('gOri').value==='v'&&!$('gOriL').hidden;if(v?W>H:W<H){const t=W;W=H;H=t}return{W,H,z}}
+function gPrompt(){const{W,H}=gDims(),hole=$('gHole').value!=='none',land=W>=H,desc=$('gDesc').value.trim()||'an elegant decorative ornament';
+ const shp={rect:`a military dog tag (rounded rectangle with gently arched short ends), ${land?'horizontal':'vertical'}, proportions ${W}:${H}`,circle:'a perfectly round medallion',oval:`an oval medallion, ${land?'horizontal':'vertical'}, proportions ${W}:${H}`,heart:'a symmetrical heart-shaped pendant'}[G.shape];
+ return[`Design for laser cutting: ${shp}, shown in a perfectly top-down orthographic flat view, centered, filling about 90% of the image, on a fully transparent background.`,
+ `It is a thin flat sheet of matte brushed steel cut as an openwork stencil: a uniform solid outer border that follows the outline exactly${hole?`, and one small round hole for a key ring inside the border near the ${G.shape==='rect'&&land?'left':'top'} edge`:''}.`,
+ `Inside the border: ${desc}. Russian text must be spelled exactly as given, in Cyrillic.`,
+ `Every element is connected to the others and to the border, so the whole piece is one single part with no loose islands. Lines and gaps are bold and even, never hairline — the piece is only ${W} × ${H} mm.`,
+ G.mood.length?'Use the attached reference images only as inspiration for style, lettering and motifs; do not copy their outline or background.':'',
+ 'Flat even lighting. No shadows, no reflections, no glare, no bevel, no visible thickness, no chain, no mockup, no extra objects. Crisp clean edges, like a vector design preview.'].filter(Boolean).join('\n')}
+function gAspect(W,H){const opts=['1:1','3:2','2:3','4:3','3:4','5:4','4:5','16:9','9:16','2:1','1:2','21:9','9:21'];let best='1:1',bd=9;for(const o of opts){const[a,b]=o.split(':').map(Number);const d=Math.abs(Math.log(a/b)-Math.log(W/H));if(d<bd){bd=d;best=o}}return best}
+$('gShapes').onclick=e=>{const b=e.target.closest('.card');if(!b)return;G.shape=b.dataset.k;gRender()};
+for(const id of['gSize','gOri','gHole','gDesc'])$(id).addEventListener('input',()=>{if(!$('gOwnPrompt').checked)$('gPrompt').value=gPrompt();if(id!=='gDesc'&&G.sel!=null)gUse(G.sel)});
+$('fMood').onchange=e=>{for(const f of[...e.target.files].slice(0,6-G.mood.length))G.mood.push({file:f,url:URL.createObjectURL(f)});e.target.value='';gRender()};
+$('mood').onclick=e=>{const b=e.target.closest('button');if(!b)return;G.mood.splice(+b.dataset.i,1);gRender()};
+{const el=$('dropMood');el.addEventListener('dragover',e=>{e.preventDefault();el.classList.add('on')});el.addEventListener('dragleave',()=>el.classList.remove('on'));
+ el.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();el.classList.remove('on');for(const f of[...e.dataTransfer.files].filter(f=>/image/.test(f.type)).slice(0,6-G.mood.length))G.mood.push({file:f,url:URL.createObjectURL(f)});gRender()})}
+const gst=t=>$('gStat').textContent=t,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function mm(path,opt={}){const key=$('gKey').value.trim();const r=await fetch(MM+path,{...opt,headers:{Authorization:'Bearer '+key,...(opt.json?{'Content-Type':'application/json'}:{}),...(opt.headers||{})},body:opt.json?JSON.stringify(opt.json):opt.body});
+ let j=null;try{j=await r.json()}catch(e){}if(!r.ok||!j||j.code!==200)throw new Error((j&&j.msg)||('ошибка сервера '+r.status));return j.data}
+function gCards(){$('gRes').innerHTML=G.res.map((v,i)=>v.img?`<button data-i="${i}" aria-pressed="${G.sel===i}"><img src="${v.img}" alt=""><small>${v.tr?(v.tr.own?'Вариант '+(i+1)+' · в вектор':'Вариант '+(i+1)):'Не удалось перевести'}</small></button>`:`<button disabled><div class="wait">${v.err?'Ошибка':'Генерирую…'}</div><small>${v.err?v.err.slice(0,60):'Вариант '+(i+1)}</small></button>`).join('')}
+async function gUse(i){const v=G.res[i];if(!v||!v.tr)return;G.sel=i;gCards();const{W,H}=gDims();
+ uploaded={img:v.data,name:'Генерация '+(i+1),photo:true,tr:v.tr};readUI();S.pic='up';S.weld=0;S.close=false;S.minHole=.05;S.deburr=.02;S.tol=.01;S.picBold=0;S.thr=128;S.persp=false;
+ S.ownSize='own';S.W=W;S.H=H;S.ownFit='exact';S.hole='none';view=null;picCards();syncUI();run()}
+$('gRes').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)gUse(+b.dataset.i)};
+$('gGo').onclick=async()=>{if(G.busy)return;const key=$('gKey').value.trim();
+ if(!key){gst('Вставьте ключ API МиксМедиа (раздел «Промпт и ключ API» ниже).');document.querySelector('#genPane details').open=true;$('gKey').focus();return}
+ if(framed){gst('Внутри Claude запросы наружу закрыты — генерация работает на сайте конструктора.');return}
+ try{localStorage.setItem('mmkey',key)}catch(e){}
+ G.busy=true;$('gGo').disabled=true;const n=+$('gN').value,{W,H}=gDims(),prompt=$('gOwnPrompt').checked?$('gPrompt').value:gPrompt();if(!$('gOwnPrompt').checked)$('gPrompt').value=prompt;
+ try{let urls=[];if(G.mood.length){gst('Загружаю мудборд…');for(const m of G.mood){const fd=new FormData();fd.append('file',m.file,m.file.name||'ref.png');const d=await mm('/files/upload',{method:'POST',body:fd});urls.push(d.url)}}
+  const model=urls.length?'gpt-image-2.6-image-to-image':'gpt-image-2.6-text-to-image';
+  G.res=Array.from({length:n},()=>({}));G.sel=null;gCards();gst('Отправляю задания…');
+  const input={prompt,resolution:'2K',aspect_ratio:gAspect(W,H),background:'transparent',output_format:'png',quality:$('gQ').value};if(urls.length)input.input_urls=urls;
+  const ids=[];for(let i=0;i<n;i++){try{const d=await mm('/jobs/createTask',{method:'POST',json:{model,input}});ids.push(d.taskId)}catch(e){G.res[i].err=e.message;ids.push(null)}}gCards();
+  const t0=Date.now();let left=ids.filter(Boolean).length;
+  while(left&&Date.now()-t0<300000){await sleep(4000);gst(`Генерирую… ${Math.round((Date.now()-t0)/1000)} с (обычно 30–60 с)`);
+   for(let i=0;i<n;i++){const id=ids[i];if(!id||G.res[i].done)continue;let d;try{d=await mm('/jobs/recordInfo?taskId='+encodeURIComponent(id))}catch(e){continue}
+    if(d.state==='fail'){G.res[i]={err:d.failMsg||'не получилось',done:true};left--;gCards();continue}
+    if(d.state!=='success')continue;left--;let url=null;try{url=JSON.parse(d.resultJson).resultUrls[0]}catch(e){}
+    if(!url){G.res[i]={err:'нет картинки',done:true};gCards();continue}
+    try{const b=await (await fetch(url)).blob();const f=new File([b],'gen'+(i+1)+'.png',{type:b.type||'image/png'});const data=await loadImg(f,2200,true);const tr=imgTag(data,0);
+     G.res[i]={img:URL.createObjectURL(b),data,tr,done:true,cost:d.costRub}}catch(e){G.res[i]={err:'не удалось скачать картинку',done:true}}
+    gCards();if(G.sel==null&&G.res[i].tr)gUse(i)}}
+  const ok=G.res.filter(v=>v.tr).length,cost=G.res.reduce((a,v)=>a+(+v.cost||0),0);
+  gst(ok?`Готово: ${ok} из ${n}.${cost?' Списано ≈ '+cost.toFixed(1)+' ₽.':''} Нажмите на вариант, чтобы перевести его в деталь.`:'Ни один вариант не получился. Поправьте описание и попробуйте ещё раз.')}
+ catch(e){gst('Ошибка: '+e.message)}
+ G.busy=false;$('gGo').disabled=false};
+$('msw').onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('msw').children)x.setAttribute('aria-pressed',x===b);const g=b.dataset.m==='gen';$('genPane').hidden=!g;$('manual').hidden=g};
+gRender();
 
 /* zoom/pan чертежа */
 const zoom=(k,cx,cy)=>{if(!view)return;cx??=view.x+view.w/2;cy??=view.y+view.h/2;view.x=cx-(cx-view.x)*k;view.y=cy-(cy-view.y)*k;view.w*=k;view.h*=k;drawDxf()};
@@ -877,7 +1051,7 @@ $('bDxf').onclick=async()=>{if(!R)return;const n=fname(),d=toDXF(R);if(dl)return
 $('bSvg').onclick=()=>{if(R)save(fname()+'.svg',toSVG(R),'image/svg+xml')};
 $('bPdf').onclick=()=>{if(R)save(fname()+'.pdf',toPDF(R,'Jeton'),'application/pdf')};
 
-window.__j={photoTag,takePhoto,cleanPolys,get T3(){return T3},toSVG,build,toDXF,toPDF,get S(){return S},set S(v){S=v},syncUI,run,PRESETS,DEF,pics,traceImg,loadImg,takePic};
+window.__j={imgTag,photoTag,takePhoto,cleanPolys,get T3(){return T3},toSVG,build,toDXF,toPDF,get S(){return S},set S(v){S=v},syncUI,run,PRESETS,DEF,pics,traceImg,loadImg,takePic};
 let sv=null;try{sv=JSON.parse(localStorage.getItem('jeton2'))}catch(e){}
 S=sv&&sv.v===6&&fonts[sv.font]&&sv.pic!=='up'&&sv.shape!=='custom'?{...DEF,...sv}:{...DEF,...PRESETS[2].s};
 syncUI();run();
