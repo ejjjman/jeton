@@ -996,7 +996,7 @@ $('mood').onclick=e=>{const b=e.target.closest('button');if(!b)return;G.mood.spl
 const gst=t=>$('gStat').textContent=t,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function mm(path,opt={}){const key=$('gKey').value.trim();const r=await fetch(MM+path,{...opt,headers:{Authorization:'Bearer '+key,...(opt.json?{'Content-Type':'application/json'}:{}),...(opt.headers||{})},body:opt.json?JSON.stringify(opt.json):opt.body});
  let j=null;try{j=await r.json()}catch(e){}if(!r.ok||!j||j.code!==200)throw new Error((j&&j.msg)||('ошибка сервера '+r.status));return j.data}
-function gCards(){$('gRes').innerHTML=G.res.map((v,i)=>v.img?`<button data-i="${i}" aria-pressed="${G.sel===i}"><img src="${v.img}" alt=""><small>${v.tr?(v.tr.own?'Вариант '+(i+1)+' · в вектор':'Вариант '+(i+1)):'Не удалось перевести'}</small></button>`:`<button disabled><div class="wait">${v.err?'Ошибка':'Генерирую…'}</div><small>${v.err?v.err.slice(0,60):'Вариант '+(i+1)}</small></button>`).join('')}
+function gCards(){$('gRes').innerHTML=G.res.map((v,i)=>v.blocked?`<button data-b="${i}" title="Правый клик по картинке → «Копировать картинку», затем Ctrl+V"><img src="${esc(v.url)}" alt="" referrerpolicy="no-referrer"><small>Вариант ${i+1}: правый клик → «Копировать картинку» → Ctrl+V</small></button>`:v.img?`<button data-i="${i}" aria-pressed="${G.sel===i}"><img src="${v.img}" alt=""><small>${v.tr?(v.tr.own?'Вариант '+(i+1)+' · в вектор':'Вариант '+(i+1)):'Не удалось перевести'}</small></button>`:`<button disabled><div class="wait">${v.err?'Ошибка':'Генерирую…'}</div><small>${v.err?v.err.slice(0,60):'Вариант '+(i+1)}</small></button>`).join('')}
 async function gUse(i){const v=G.res[i];if(!v||!v.tr)return;G.sel=i;gCards();const{W,H}=gDims();
  uploaded={img:v.data,name:'Генерация '+(i+1),photo:true,tr:v.tr};readUI();S.pic='up';S.weld=0;S.close=false;S.minHole=.05;S.deburr=.02;S.tol=.01;S.picBold=0;S.thr=128;S.persp=false;
  S.ownSize='own';S.W=W;S.H=H;S.ownFit='exact';S.hole='none';view=null;picCards();syncUI();run()}
@@ -1017,13 +1017,18 @@ $('gGo').onclick=async()=>{if(G.busy)return;const key=$('gKey').value.trim();
     if(d.state==='fail'){G.res[i]={err:d.failMsg||'не получилось',done:true};left--;gCards();continue}
     if(d.state!=='success')continue;left--;let url=null;try{url=JSON.parse(d.resultJson).resultUrls[0]}catch(e){}
     if(!url){G.res[i]={err:'нет картинки',done:true};gCards();continue}
-    try{const b=await (await fetch(url)).blob();const f=new File([b],'gen'+(i+1)+'.png',{type:b.type||'image/png'});const data=await loadImg(f,2200,true);const tr=imgTag(data,0);
-     G.res[i]={img:URL.createObjectURL(b),data,tr,done:true,cost:d.costRub}}catch(e){G.res[i]={err:'не удалось скачать картинку',done:true}}
+    G.res[i].url=url;try{const b=await (await fetch(url)).blob();const f=new File([b],'gen'+(i+1)+'.png',{type:b.type||'image/png'});const data=await loadImg(f,2200,true);const tr=imgTag(data,0);
+     G.res[i]={img:URL.createObjectURL(b),data,tr,done:true,cost:d.costRub}}catch(e){G.res[i]={url,blocked:true,done:true}}
     gCards();if(G.sel==null&&G.res[i].tr)gUse(i)}}
+  const bl=G.res.filter(v=>v.blocked).length;if(bl&&!G.res.some(v=>v.tr)){gst('Готово, но сервис не даёт программе забрать файл сам. Скопируйте картинку варианта (правый клик → «Копировать картинку») и нажмите Ctrl+V — она сразу переведётся в деталь.');G.busy=false;$('gGo').disabled=false;return}
   const ok=G.res.filter(v=>v.tr).length,cost=G.res.reduce((a,v)=>a+(+v.cost||0),0);
   gst(ok?`Готово: ${ok} из ${n}.${cost?' Списано ≈ '+cost.toFixed(1)+' ₽.':''} Нажмите на вариант, чтобы перевести его в деталь.`:'Ни один вариант не получился. Поправьте описание и попробуйте ещё раз.')}
  catch(e){gst('Ошибка: '+e.message)}
  G.busy=false;$('gGo').disabled=false};
+document.addEventListener('paste',async e=>{const it=[...(e.clipboardData?.items||[])].find(x=>/^image\//.test(x.type));if(!it)return;e.preventDefault();const f=it.getAsFile();if(!f)return;
+ if(!$('genPane').hidden){gst('Перевожу вставленную картинку…');try{const data=await loadImg(f,2200,true);const tr=imgTag(data,0);if(!tr)throw new Error('не нашёл деталь на картинке');
+  const i=G.res.findIndex(v=>v.blocked);const v={img:URL.createObjectURL(f),data,tr,done:true};if(i>=0)G.res[i]=v;else G.res.push(v);gUse(i>=0?i:G.res.length-1);gst('Готово: картинка переведена в деталь.')}catch(err){gst('Не получилось: '+err.message)}}
+ else takePhoto(f)});
 $('msw').onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('msw').children)x.setAttribute('aria-pressed',x===b);const g=b.dataset.m==='gen';$('genPane').hidden=!g;$('manual').hidden=g};
 gRender();
 
