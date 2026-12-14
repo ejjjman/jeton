@@ -428,7 +428,7 @@ function rdp(p,eps){if(p.length<4)return p;const keep=new Uint8Array(p.length);k
   if(md>eps){keep[mi]=1;st.push([a,mi],[mi,b])}}
  return p.filter((_,i)=>keep[i])}
 function smooth(p){const o=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];o.push([.75*a[0]+.25*b[0],.75*a[1]+.25*b[1]],[.25*a[0]+.75*b[0],.25*a[1]+.75*b[1]])}return o}
-async function loadImg(file,maxR=900){
+async function loadImg(file,maxR=900,keepAlpha=false){
  let url,isSvg=/svg/i.test(file.type)||/\.svg$/i.test(file.name);
  if(isSvg){let t=await file.text();const d=new DOMParser().parseFromString(t,'image/svg+xml'),s=d.documentElement;
   if(s.nodeName!=='svg')throw new Error('это не SVG');const vb=(s.getAttribute('viewBox')||'').split(/[\s,]+/).map(Number);
@@ -438,7 +438,7 @@ async function loadImg(file,maxR=900){
  else url=URL.createObjectURL(file);
  const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error('не удалось открыть файл'));im.src=url});
  const max=isSvg?1400:maxR,k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight))*(isSvg?1:1),w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k));
- const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');if(!keepAlpha){g.fillStyle='#fff';g.fillRect(0,0,w,h)}g.drawImage(im,0,0,w,h);
  URL.revokeObjectURL(url);return{w,h,data:g.getImageData(0,0,w,h).data}}
 function traceImg(img,thr,inv){const{w,h,data}=img,m=new Uint8Array(w*h);let any=0;
  for(let i=0;i<w*h;i++){const l=.299*data[i*4]+.587*data[i*4+1]+.114*data[i*4+2];let f=l<thr;if(inv)f=!f;m[i]=f;any|=f}
@@ -462,11 +462,13 @@ function photoTag(img,sens){const{w,h,data}=img,n=w*h;
   for(let y=0;y<h;y++){let s=0;const o=y*w;for(let x=-r;x<=r;x++)s+=A[o+Math.min(w-1,Math.max(0,x))];for(let x=0;x<w;x++){T[o+x]=s/(2*r+1);s+=A[o+Math.min(w-1,x+r+1)]-A[o+Math.max(0,x-r)]}}
   for(let x=0;x<w;x++){let s=0;for(let y=-r;y<=r;y++)s+=T[Math.min(h-1,Math.max(0,y))*w+x];for(let y=0;y<h;y++){O[y*w+x]=s/(2*r+1);s+=T[Math.min(h-1,y+r+1)*w+x]-T[Math.max(0,y-r)*w+x]}}return O};
  Cm=blur(blur(Cm,2),2);
+ let transp=0;for(let i=0;i<n;i+=7)if(data[i*4+3]<128)transp++;const useA=transp*7>n*.05;
  // Оцу по насыщенности
  const hist=new Float64Array(256);for(let i=0;i<n;i++)hist[Math.min(255,Cm[i]*6|0)]++;
  let sum=0,sB=0,wB=0,best=0,th=0;for(let i=0;i<256;i++)sum+=i*hist[i];
  for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;th=i}}
- const T=th/6*(1+sens);let m=new Uint8Array(n);for(let i=0;i<n;i++)m[i]=Cm[i]<T?1:0;
+ const T=th/6*(1+sens);let m=new Uint8Array(n);
+ if(useA){const at=Math.max(10,Math.min(245,128-sens*120));for(let i=0;i<n;i++)m[i]=data[i*4+3]>=at?1:0}else for(let i=0;i<n;i++)m[i]=Cm[i]<T?1:0;
  const morph=(M,r,dil)=>{const A=new Uint8Array(n),B=new Uint8Array(n);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=dil?0:1;for(let k=-r;k<=r;k++){const xx=x+k;if(xx<0||xx>=w)continue;const q=M[y*w+xx];if(dil?q:!q){v=dil?1:0;break}}A[y*w+x]=v}
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=dil?0:1;for(let k=-r;k<=r;k++){const yy=y+k;if(yy<0||yy>=h)continue;const q=A[yy*w+x];if(dil?q:!q){v=dil?1:0;break}}B[y*w+x]=v}return B};
@@ -829,7 +831,7 @@ function retrace(force){if(!uploaded)return;readUI();uploaded.tr=uploaded.photo?
  if(!uploaded.tr){msg('На картинке не найдено тёмных областей — поменяйте порог или включите инверсию');}else msg('Картинка переведена в контур: '+uploaded.name);run()}
 $('fPic').onchange=e=>takePic(e.target.files[0]);
 async function takePhoto(file){if(!file)return;msg('Ищу жетон на фото…');
- try{const img=await loadImg(file,1400);readUI();S.thr=128;S.inv=false;S.picBold=0;const tr=photoTag(img,0);
+ try{const img=await loadImg(file,1400,true);readUI();S.thr=128;S.inv=false;S.picBold=0;const tr=photoTag(img,0);
   if(!tr)throw new Error('не удалось найти жетон — нужен контрастный фон (ткань, стол)');
   uploaded={img,name:file.name.replace(/\.[^.]+$/,''),photo:true,tr};S.pic='up';S.weld=0;S.close=false;S.minHole=.1;S.deburr=.03;
   if(tr.landscape!==(S.W>=S.H)){const t=S.W;S.W=S.H;S.H=t;S.holePos=tr.landscape?'left':'top';view=null}
