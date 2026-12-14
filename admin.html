@@ -6,59 +6,42 @@
 <meta name="robots" content="noindex">
 <title>Управление конструктором</title>
 <style>
-:root{--bg:#efebe3;--pan:#fbf9f5;--ink:#1f1c18;--mut:#80786c;--line:#e4ddd0;--acc:#a8731c;--ok:#2f8f5b;--bad:#c8362b}
+:root{--bg:#efebe3;--pan:#fbf9f5;--ink:#1f1c18;--mut:#80786c;--line:#e4ddd0;--ok:#2f8f5b;--bad:#c8362b}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;padding:16px}
 main{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:24px;width:100%;max-width:440px}
 h1{font-size:22px;margin:0 0 4px}
-p{color:var(--mut);margin:0 0 16px;font-size:14px}
-#st{font-size:20px;font-weight:800;margin:8px 0 18px}
+p{color:var(--mut);margin:0 0 14px;font-size:14px}
+#st{font-size:20px;font-weight:800;margin:6px 0 18px}
 .on{color:var(--ok)}.off{color:var(--bad)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-button{height:52px;border-radius:12px;border:0;font:700 16px system-ui;cursor:pointer}
-#en{background:var(--ok);color:#fff}#dis{background:var(--bad);color:#fff}
-button:disabled{opacity:.5;cursor:default}
-label{display:block;font-size:13px;color:var(--mut);margin:16px 0 4px}
-input{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;background:#fff}
-#log{font-size:13px;color:var(--mut);margin-top:12px;min-height:20px}
-details{margin-top:18px;font-size:13px;color:var(--mut)}
+a.b{display:grid;place-items:center;height:52px;border-radius:12px;font:700 16px system-ui;text-decoration:none;color:#fff}
+#en{background:var(--ok)}#dis{background:var(--bad)}
+ol{font-size:14px;color:var(--mut);padding-left:20px;margin:16px 0 0}
 </style>
 </head>
 <body>
 <main>
  <h1>Конструктор жетонов</h1>
- <p>Включение и отключение программы для всех, у кого есть ссылка или файл. Срабатывает примерно через минуту.</p>
+ <p>Включение и отключение программы для всех, у кого есть ссылка.</p>
  <div id="st">Проверяю…</div>
- <div class="row"><button id="en">Включить</button><button id="dis">Отключить</button></div>
- <label for="msgT">Текст на экране блокировки</label>
- <input id="msgT" value="Конструктор временно отключён владельцем. Свяжитесь с разработчиком.">
- <details><summary>Ключ доступа GitHub</summary>
-  <label for="tok">Ключ (хранится только в этом браузере)</label>
-  <input id="tok" type="password" autocomplete="off">
- </details>
- <div id="log"></div>
+ <div class="row">
+  <a class="b" id="en" target="_blank" rel="noopener" href="https://github.com/ejjjman/jeton/delete/main/stop.json">Включить</a>
+  <a class="b" id="dis" target="_blank" rel="noopener" href="https://github.com/ejjjman/jeton/new/main?filename=stop.json&value=%7B%22message%22%3A%22%D0%9A%D0%BE%D0%BD%D1%81%D1%82%D1%80%D1%83%D0%BA%D1%82%D0%BE%D1%80%20%D0%B2%D1%80%D0%B5%D0%BC%D0%B5%D0%BD%D0%BD%D0%BE%20%D0%BE%D1%82%D0%BA%D0%BB%D1%8E%D1%87%D1%91%D0%BD.%20%D0%A1%D0%B2%D1%8F%D0%B6%D0%B8%D1%82%D0%B5%D1%81%D1%8C%20%D1%81%20%D1%80%D0%B0%D0%B7%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D1%87%D0%B8%D0%BA%D0%BE%D0%BC.%22%7D">Отключить</a>
+ </div>
+ <ol>
+  <li>Нажмите кнопку — откроется GitHub.</li>
+  <li>Нажмите там зелёную «Commit changes» (и ещё раз в окошке).</li>
+  <li>Через минуту-две сайт переключится. Обновите эту страницу, чтобы увидеть статус.</li>
+ </ol>
 </main>
 <script>
 {
-const OWNER='ejjjman',REPO='jeton',FILE='status.json';
-const $=id=>document.getElementById(id),api=`https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE}`;
-let tok='';try{tok=localStorage.getItem('jtok')||''}catch(e){}
-$('tok').value=tok;$('tok').onchange=()=>{tok=$('tok').value.trim();try{localStorage.setItem('jtok',tok)}catch(e){}};
-const hdr=()=>({'Accept':'application/vnd.github+json',...(tok?{'Authorization':'Bearer '+tok}:{})});
-const b64=s=>btoa(unescape(encodeURIComponent(s))),unb64=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
-async function get(){const r=await fetch(api+'?t='+Date.now(),{headers:hdr(),cache:'no-store'});if(!r.ok)throw new Error('GitHub ответил '+r.status);const j=await r.json();return{sha:j.sha,data:JSON.parse(unb64(j.content))}}
-function show(d){$('st').textContent=d.enabled===false?'Сейчас: отключён':'Сейчас: работает';$('st').className=d.enabled===false?'off':'on';if(d.message)$('msgT').value=d.message}
-async function load(){try{show((await get()).data)}catch(e){$('st').textContent='Не удалось прочитать статус';$('log').textContent=e.message}}
-async function set(en){if(!tok){$('log').textContent='Сначала вставьте ключ доступа GitHub (раскройте пункт ниже).';return}
- $('en').disabled=$('dis').disabled=true;$('log').textContent='Сохраняю…';
- try{const cur=await get(),data={enabled:en,message:$('msgT').value.trim(),changed:new Date().toISOString()};
-  const r=await fetch(api,{method:'PUT',headers:{...hdr(),'Content-Type':'application/json'},body:JSON.stringify({message:en?'Включить конструктор':'Отключить конструктор',content:b64(JSON.stringify(data,null,1)),sha:cur.sha})});
-  if(!r.ok)throw new Error('GitHub ответил '+r.status+(r.status===401||r.status===403?' — проверьте ключ':''));
-  show(data);$('log').textContent=(en?'Включено':'Отключено')+'. На сайте изменится примерно через минуту.'}
- catch(e){$('log').textContent='Не получилось: '+e.message}
- $('en').disabled=$('dis').disabled=false}
-$('en').onclick=()=>set(true);$('dis').onclick=()=>set(false);
-load();
+const st=document.getElementById('st');
+fetch('stop.json?t='+Date.now(),{cache:'no-store'}).then(r=>{
+ if(r.status===404){st.textContent='Сейчас: работает';st.className='on'}
+ else if(r.ok){st.textContent='Сейчас: отключён';st.className='off'}
+ else st.textContent='Статус не прочитан'}).catch(()=>{st.textContent='Статус не прочитан'});
 }
 </script>
 </body>

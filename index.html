@@ -795,10 +795,11 @@ let sv=null;try{sv=JSON.parse(localStorage.getItem('jeton2'))}catch(e){}
 S=sv&&sv.v===6&&fonts[sv.font]&&sv.pic!=='up'&&sv.shape!=='custom'?{...DEF,...sv}:{...DEF,...PRESETS[2].s};
 syncUI();run();
 /* выключатель: файл-флаг на сайте владельца */
-const LIC="https://ejjjman.github.io/jeton/status.json";
+const LIC="https://ejjjman.github.io/jeton/stop.json";
 if(LIC){let locked=false;const lock=(t,p)=>{locked=true;$('lockT').textContent=t;$('lockP').textContent=p;$('lock').hidden=false};
- const check=async()=>{try{const r=await fetch(LIC+(LIC.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();
-   if(j.enabled===false)lock('Доступ приостановлен',j.message||'Конструктор временно отключён владельцем.');else if(locked){locked=false;$('lock').hidden=true}}
+ const check=async()=>{try{const r=await fetch(LIC+(LIC.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});
+   if(r.status===404){if(locked){locked=false;$('lock').hidden=true}return}if(!r.ok)throw 0;let j={};try{j=await r.json()}catch(e){}
+   lock('Доступ приостановлен',j.message||'Конструктор временно отключён владельцем. Свяжитесь с разработчиком.')}
   catch(e){lock('Нет связи с сервером','Для работы конструктора нужен интернет. Проверьте подключение и обновите страницу.')}};
  check();setInterval(check,60000);
  for(const id of['bDxf','bSvg','bPdf']){const b=$(id),h=b.onclick;b.onclick=e=>{if(locked)return;h&&h(e)}}}
