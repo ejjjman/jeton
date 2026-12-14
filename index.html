@@ -134,17 +134,19 @@ textarea{min-height:64px;height:64px;resize:vertical;font-size:16px;line-height:
   <button class="none" id="picNone">Без рисунка</button>
   <div class="cards" id="pics"></div>
   <label class="up" id="dropPic"><b>Загрузить</b> PNG / JPG / SVG<input type="file" id="fPic" accept=".svg,.png,.jpg,.jpeg,.webp" hidden></label>
+  <label class="up" id="dropPhoto" style="border-style:solid;border-color:var(--acc)"><b>Жетон с фото → вектор</b> фото готового жетона<input type="file" id="fPhoto" accept=".png,.jpg,.jpeg,.webp,.heic" hidden></label>
   <label class="sel" style="margin-top:10px"><span>Где</span><select id="picPos"><option value="bottom">Под надписью</option><option value="top">Над надписью</option><option value="bg">Вокруг надписи</option></select></label>
   <div class="row2">
    <label class="sl"><span>Размер, %</span><output></output><input type="range" id="picScale" min="20" max="200" step="1"></label>
    <label class="sl"><span>Вверх / вниз</span><output></output><input type="range" id="picDy" min="-10" max="10" step="0.1"></label>
    <label class="sl"><span>Доля высоты, %</span><output></output><input type="range" id="picShare" min="10" max="60" step="1"></label>
-   <label class="sl"><span>Толщина линий</span><output></output><input type="range" id="picBold" min="0" max="0.5" step="0.01"></label>
+   <label class="sl"><span>Толщина линий</span><output></output><input type="range" id="picBold" min="-0.4" max="0.5" step="0.01"></label>
   </div>
   <div id="traceBox">
-   <h3>Перевод картинки в контур</h3>
+   <h3 id="trH">Перевод картинки в контур</h3>
    <label class="sl"><span>Порог яркости</span><output></output><input type="range" id="thr" min="10" max="245" step="1"></label>
-   <label class="ck"><input type="checkbox" id="inv"> Инвертировать (светлое — металл)</label>
+   <label class="ck" id="invL"><input type="checkbox" id="inv"> Инвертировать (светлое — металл)</label>
+   <p class="hint" id="photoHint" hidden>Порог: левее — меньше металла (тоньше), правее — больше. Толщина линий тоже подправляет результат. Надпись в этом режиме не используется — всё берётся с фото.</p>
   </div>
  </div>
 
@@ -426,7 +428,7 @@ function rdp(p,eps){if(p.length<4)return p;const keep=new Uint8Array(p.length);k
   if(md>eps){keep[mi]=1;st.push([a,mi],[mi,b])}}
  return p.filter((_,i)=>keep[i])}
 function smooth(p){const o=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];o.push([.75*a[0]+.25*b[0],.75*a[1]+.25*b[1]],[.25*a[0]+.75*b[0],.25*a[1]+.75*b[1]])}return o}
-async function loadImg(file){
+async function loadImg(file,maxR=900){
  let url,isSvg=/svg/i.test(file.type)||/\.svg$/i.test(file.name);
  if(isSvg){let t=await file.text();const d=new DOMParser().parseFromString(t,'image/svg+xml'),s=d.documentElement;
   if(s.nodeName!=='svg')throw new Error('это не SVG');const vb=(s.getAttribute('viewBox')||'').split(/[\s,]+/).map(Number);
@@ -435,7 +437,7 @@ async function loadImg(file){
   url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:'image/svg+xml'}))}
  else url=URL.createObjectURL(file);
  const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error('не удалось открыть файл'));im.src=url});
- const max=isSvg?1400:900,k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight))*(isSvg?1:1),w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k));
+ const max=isSvg?1400:maxR,k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight))*(isSvg?1:1),w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k));
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);
  URL.revokeObjectURL(url);return{w,h,data:g.getImageData(0,0,w,h).data}}
 function traceImg(img,thr,inv){const{w,h,data}=img,m=new Uint8Array(w*h);let any=0;
@@ -448,6 +450,77 @@ function traceImg(img,thr,inv){const{w,h,data}=img,m=new Uint8Array(w*h);let any
  const u=uni(loops.map(toC)).map(fromC),b=bbox(u),s=Math.max(b.w,b.h);
  return{polys:xf(u,([x,y])=>[(x-b.x0)/s,(y-b.y0)/s]),ar:b.w/b.h}}
 function polyArea(p){let a=0;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];a+=p[i][0]*q[1]-q[0]*p[i][1]}return a/2}
+
+/* ---------- жетон с фото: металл/фон → перспектива → вектор ---------- */
+function photoTag(img,sens){const{w,h,data}=img,n=w*h;
+ const lin=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=.04045?c/12.92:((c+.055)/1.055)**2.4}
+ const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;let Cm=new Float32Array(n);
+ for(let i=0;i<n;i++){const r=lin[data[i*4]],g=lin[data[i*4+1]],b=lin[data[i*4+2]];
+  const X=(.4124*r+.3576*g+.1805*b)/.95047,Y=.2126*r+.7152*g+.0722*b,Z=(.0193*r+.1192*g+.9505*b)/1.08883,fx=f(X),fy=f(Y),fz=f(Z);
+  Cm[i]=Math.hypot(500*(fx-fy),200*(fy-fz))}
+ const blur=(A,r)=>{const T=new Float32Array(n),O=new Float32Array(n);
+  for(let y=0;y<h;y++){let s=0;const o=y*w;for(let x=-r;x<=r;x++)s+=A[o+Math.min(w-1,Math.max(0,x))];for(let x=0;x<w;x++){T[o+x]=s/(2*r+1);s+=A[o+Math.min(w-1,x+r+1)]-A[o+Math.max(0,x-r)]}}
+  for(let x=0;x<w;x++){let s=0;for(let y=-r;y<=r;y++)s+=T[Math.min(h-1,Math.max(0,y))*w+x];for(let y=0;y<h;y++){O[y*w+x]=s/(2*r+1);s+=T[Math.min(h-1,y+r+1)*w+x]-T[Math.max(0,y-r)*w+x]}}return O};
+ Cm=blur(blur(Cm,2),2);
+ // Оцу по насыщенности
+ const hist=new Float64Array(256);for(let i=0;i<n;i++)hist[Math.min(255,Cm[i]*6|0)]++;
+ let sum=0,sB=0,wB=0,best=0,th=0;for(let i=0;i<256;i++)sum+=i*hist[i];
+ for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;th=i}}
+ const T=th/6*(1+sens);let m=new Uint8Array(n);for(let i=0;i<n;i++)m[i]=Cm[i]<T?1:0;
+ const morph=(M,r,dil)=>{const A=new Uint8Array(n),B=new Uint8Array(n);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=dil?0:1;for(let k=-r;k<=r;k++){const xx=x+k;if(xx<0||xx>=w)continue;const q=M[y*w+xx];if(dil?q:!q){v=dil?1:0;break}}A[y*w+x]=v}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=dil?0:1;for(let k=-r;k<=r;k++){const yy=y+k;if(yy<0||yy>=h)continue;const q=A[yy*w+x];if(dil?q:!q){v=dil?1:0;break}}B[y*w+x]=v}return B};
+ m=morph(morph(m,2,0),2,1);m=morph(morph(m,2,1),2,0);
+ // силуэт: заливаем дыры, режем цепочку, берём самый большой кусок (на уменьшенной копии)
+ const q=4,sw=Math.ceil(w/q),sh=Math.ceil(h/q),sm=new Uint8Array(sw*sh);
+ for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){let c=0,t=0;for(let yy=y*q;yy<Math.min(h,y*q+q);yy++)for(let xx=x*q;xx<Math.min(w,x*q+q);xx++){c+=m[yy*w+xx];t++}sm[y*sw+x]=c*2>t?1:0}
+ const out=new Uint8Array(sw*sh),st=[];for(let x=0;x<sw;x++){st.push(x,(sh-1)*sw+x)}for(let y=0;y<sh;y++){st.push(y*sw,y*sw+sw-1)}
+ while(st.length){const i=st.pop();if(out[i]||sm[i])continue;out[i]=1;const x=i%sw,y=i/sw|0;if(x>0)st.push(i-1);if(x<sw-1)st.push(i+1);if(y>0)st.push(i-sw);if(y<sh-1)st.push(i+sw)}
+ let sil=new Uint8Array(sw*sh);for(let i=0;i<sw*sh;i++)sil[i]=out[i]?0:1;
+ const mo=(M,r,dil)=>{const W2=sw,H2=sh,A=new Uint8Array(W2*H2),B=new Uint8Array(W2*H2);
+  for(let y=0;y<H2;y++)for(let x=0;x<W2;x++){let v=dil?0:1;for(let k=-r;k<=r;k++){const xx=x+k;if(xx<0||xx>=W2)continue;if(dil?M[y*W2+xx]:!M[y*W2+xx]){v=dil?1:0;break}}A[y*W2+x]=v}
+  for(let y=0;y<H2;y++)for(let x=0;x<W2;x++){let v=dil?0:1;for(let k=-r;k<=r;k++){const yy=y+k;if(yy<0||yy>=H2)continue;if(dil?A[yy*W2+x]:!A[yy*W2+x]){v=dil?1:0;break}}B[y*W2+x]=v}return B};
+ const rr=Math.max(3,Math.round(Math.min(sw,sh)*.035));sil=mo(mo(sil,rr,0),rr,1);
+ const lab=new Int32Array(sw*sh);let bestL=0,bestN=0,cur=0;
+ for(let i=0;i<sw*sh;i++){if(!sil[i]||lab[i])continue;cur++;let cnt=0;const s2=[i];lab[i]=cur;while(s2.length){const j=s2.pop();cnt++;const x=j%sw,y=j/sw|0;for(const k of[x>0?j-1:-1,x<sw-1?j+1:-1,y>0?j-sw:-1,y<sh-1?j+sw:-1])if(k>=0&&sil[k]&&!lab[k]){lab[k]=cur;s2.push(k)}}if(cnt>bestN){bestN=cnt;bestL=cur}}
+ if(!bestN||bestN<sw*sh*.03)return null;
+ // ориентация (PCA) и выпуклая оболочка силуэта
+ let mx=0,my=0;const P=[];for(let i=0;i<sw*sh;i++)if(lab[i]===bestL){const x=(i%sw+.5)*q,y=((i/sw|0)+.5)*q;mx+=x;my+=y;
+  const xx=i%sw,yy=i/sw|0;if(xx===0||yy===0||xx===sw-1||yy===sh-1||lab[i-1]!==bestL||lab[i+1]!==bestL||lab[i-sw]!==bestL||lab[i+sw]!==bestL)P.push([x,y])}
+ mx/=bestN;my/=bestN;let cxx=0,cyy=0,cxy=0;for(let i=0;i<sw*sh;i++)if(lab[i]===bestL){const x=(i%sw+.5)*q-mx,y=((i/sw|0)+.5)*q-my;cxx+=x*x;cyy+=y*y;cxy+=x*y}
+ const ang=.5*Math.atan2(2*cxy,cxx-cyy);let u=[Math.cos(ang),Math.sin(ang)],v=[-u[1],u[0]];
+ let ex=Math.abs(u[0])>=Math.abs(v[0])?u:v,ey=ex===u?v:u;if(ex[0]<0)ex=[-ex[0],-ex[1]];if(ey[1]<0)ey=[-ey[0],-ey[1]];
+ P.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);const lo=[],up=[];
+ for(const p of P){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
+ for(let i=P.length-1;i>=0;i--){const p=P[i];while(up.length>1&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
+ const hull=lo.slice(0,-1).concat(up.slice(0,-1));
+ // стороны: рёбра оболочки по направлению нормали → прямые
+ const sides=[[],[],[],[]];/* 0:+ex 1:+ey 2:-ex 3:-ey */
+ for(let i=0;i<hull.length;i++){const a=hull[i],b=hull[(i+1)%hull.length],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);if(L<1)continue;
+  let nx=dy/L,ny=-dx/L;const cx=(a[0]+b[0])/2-mx,cy=(a[1]+b[1])/2-my;if(nx*cx+ny*cy<0){nx=-nx;ny=-ny}
+  const de=nx*ex[0]+ny*ex[1],dn=nx*ey[0]+ny*ey[1],k=Math.cos(25*Math.PI/180);
+  const idx=de>k?0:dn>k?1:de<-k?2:dn<-k?3:-1;if(idx>=0){const steps=Math.max(1,Math.round(L/6));for(let t=0;t<=steps;t++)sides[idx].push([a[0]+dx*t/steps,a[1]+dy*t/steps])}}
+ if(sides.some(s=>s.length<2))return null;
+ const fitL=pts=>{let x=0,y=0;for(const p of pts){x+=p[0];y+=p[1]}x/=pts.length;y/=pts.length;let a=0,b=0,c=0;for(const p of pts){const dx=p[0]-x,dy=p[1]-y;a+=dx*dx;b+=dx*dy;c+=dy*dy}const t=.5*Math.atan2(2*b,a-c);return{p:[x,y],d:[Math.cos(t),Math.sin(t)]}};
+ const Ls=sides.map(fitL),X=(A,B)=>{const d=A.d[0]*B.d[1]-A.d[1]*B.d[0];if(Math.abs(d)<1e-9)return null;const t=((B.p[0]-A.p[0])*B.d[1]-(B.p[1]-A.p[1])*B.d[0])/d;return[A.p[0]+A.d[0]*t,A.p[1]+A.d[1]*t]};
+ const TL=X(Ls[2],Ls[3]),TR=X(Ls[0],Ls[3]),BR=X(Ls[0],Ls[1]),BL=X(Ls[2],Ls[1]);if(!TL||!TR||!BR||!BL)return null;
+ const dd=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),lw=(dd(TL,TR)+dd(BL,BR))/2,lh=(dd(TL,BL)+dd(TR,BR))/2;
+ // гомография прямоугольник → четырёхугольник
+ const Wd=lw>=lh?1100:Math.round(1100*lw/lh),Hd=lw>=lh?Math.round(1100*lh/lw):1100;
+ const src=[[0,0],[Wd,0],[Wd,Hd],[0,Hd]],dst=[TL,TR,BR,BL],A=[],B=[];
+ for(let i=0;i<4;i++){const[x,y]=src[i],[X2,Y2]=dst[i];A.push([x,y,1,0,0,0,-x*X2,-y*X2]);B.push(X2);A.push([0,0,0,x,y,1,-x*Y2,-y*Y2]);B.push(Y2)}
+ for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];[B[c],B[p]]=[B[p],B[c]];
+  for(let r=0;r<8;r++)if(r!==c){const k=A[r][c]/A[c][c];for(let j=c;j<8;j++)A[r][j]-=k*A[c][j];B[r]-=k*B[c]}}
+ const Hm=B.map((b,i)=>b/A[i][i]);
+ const rm=new Uint8Array(Wd*Hd);
+ for(let y=0;y<Hd;y++)for(let x=0;x<Wd;x++){const zx=x+.5,zy=y+.5,z=Hm[6]*zx+Hm[7]*zy+1,sx=(Hm[0]*zx+Hm[1]*zy+Hm[2])/z-.5,sy=(Hm[3]*zx+Hm[4]*zy+Hm[5])/z-.5;
+  const x0=Math.floor(sx),y0=Math.floor(sy);if(x0<0||y0<0||x0>=w-1||y0>=h-1)continue;const fx=sx-x0,fy=sy-y0,i=y0*w+x0;
+  const vv=m[i]*(1-fx)*(1-fy)+m[i+1]*fx*(1-fy)+m[i+w]*(1-fx)*fy+m[i+w+1]*fx*fy;rm[y*Wd+x]=vv>=.5?1:0}
+ {const t=new Uint8Array(Wd*Hd);for(let y=2;y<Hd-2;y++)for(let x=2;x<Wd-2;x++){let c=0;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)c+=rm[(y+j)*Wd+x+i];t[y*Wd+x]=c>12?1:0}rm.set(t)}
+ let loops=traceMask(rm,Wd,Hd).map(l=>rdp(l,1.6)).filter(l=>l.length>2).map(l=>l.length>8?smooth(smooth(l)):l).filter(l=>Math.abs(polyArea(l))>Wd*Hd*3e-5);
+ if(!loops.length)return null;
+ const U=uni(loops.map(toC)).map(fromC);
+ return{polys:xf(U,([x,y])=>[x/Wd,y/Hd]),ar:lw/lh,full:true,landscape:lw>=lh,quad:[TL,TR,BR,BL]}}
 
 /* ---------- встроенные рисунки (в единичных координатах) ---------- */
 function norm(ps){const b=bbox(ps),s=Math.max(b.w,b.h);return{polys:xf(ps,([x,y])=>[(x-b.x0)/s,(y-b.y0)/s]),ar:b.w/b.h}}
@@ -485,7 +558,8 @@ function build(P){P={...P,mode:'ajur',ring:true};
  const aw=ax1-ax0,ah=ay1-ay0;
  // области под рисунок и текст
  const pic=P.pic==='up'?(uploaded&&uploaded.tr):pics[P.pic];
- const lines=P.text.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const ps=linePolys(s,fset,P.track);return{ps,bb:bbox(ps)}}).filter(l=>l.ps.length);
+ const full=!!(pic&&pic.full);
+ const lines=(full?'':P.text).split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const ps=linePolys(s,fset,P.track);return{ps,bb:bbox(ps)}}).filter(l=>l.ps.length);
  let tA={x:ax0,y:ay0,w:aw,h:ah},pA=null;{const k=P.tScale/100;tA={x:ax0+aw*(1-k)/2+P.tDx,y:ay0+ah*(1-k)/2+P.tDy,w:aw*k,h:ah*k}}
  if(pic){if(P.picPos==='bg'||!lines.length){pA={...tA};if(lines.length)tA={x:ax0+aw*.2,y:ay0+ah*.2,w:aw*.6,h:ah*.58}}
   else{const ph=ah*P.picShare/100,g=Math.max(0.8,b);
@@ -524,7 +598,8 @@ function build(P){P={...P,mode:'ajur',ring:true};
  let S;const holeC=hole?[toC(hole)]:null;let weld;
  const stageS=content=>{ let T=uni(content);if(P.bold)T=off(T,P.bold);
  let Pc=[];
- if(pic&&pA){const bw=pic.ar>=1?1:pic.ar,bh=pic.ar>=1?1/pic.ar:1;let s=Math.min(pA.w/bw,pA.h/bh)*P.picScale/100;
+ if(full){Pc=uni(pic.polys.map(p=>toC(p.map(([x,y])=>[x*W,y*H]))));if(P.picBold)Pc=off(Pc,P.picBold)}
+ else if(pic&&pA){const bw=pic.ar>=1?1:pic.ar,bh=pic.ar>=1?1/pic.ar:1;let s=Math.min(pA.w/bw,pA.h/bh)*P.picScale/100;
   let ox=pA.x+(pA.w-bw*s)/2,oy=pA.y+(pA.h-bh*s)/2+P.picDy;if(pA.fit){s=pA.fit.s;ox=pA.fit.ox;oy=pA.fit.oy}
   Pc=uni(pic.polys.map(p=>toC(p.map(([x,y])=>[ox+x*s,oy+y*s]))));if(P.picBold)Pc=off(Pc,P.picBold)}
  let Cn=uni(T,Pc);
@@ -632,7 +707,7 @@ function syncUI(){
  for(const k of NUM)$(k).value=S[k];for(const k of CHK)$(k).checked=!!S[k];for(const k of SEL){$(k).value=S[k]}$('text').value=S.text;
  for(const b of $('shapes').children)b.setAttribute('aria-pressed',b.dataset.k===S.shapeKey);
  for(const b of $('pics').children)b.setAttribute('aria-pressed',b.dataset.k===S.pic);
- $('picNone').setAttribute('aria-pressed',S.pic==='none');for(const id of['fitW','fitH','pad'])$(id).closest('label').hidden=S.fill&&id!=='pad';$('traceBox').hidden=S.pic!=='up';
+ $('picNone').setAttribute('aria-pressed',S.pic==='none');for(const id of['fitW','fitH','pad'])$(id).closest('label').hidden=S.fill&&id!=='pad';$('traceBox').hidden=S.pic!=='up';{const ph=!!(uploaded&&uploaded.photo&&S.pic==='up');$('invL').hidden=ph;$('photoHint').hidden=!ph;$('trH').textContent=ph?'Распознавание фото':'Перевод картинки в контур'}
  $('picShare').closest('label').hidden=S.picPos==='bg';updOut()}
 function updOut(){for(const i of document.querySelectorAll('.sl input')){const st=String(i.step),d=st.includes('.')?st.split('.')[1].length:0,o=i.parentElement.querySelector('output');if(o)o.textContent=(+i.value).toFixed(Math.min(d,3))}}
 function readUI(){for(const k of NUM){const v=parseFloat($(k).value);S[k]=isFinite(v)?v:0}for(const k of CHK)S[k]=$(k).checked;for(const k of SEL)S[k]=$(k).value;S.text=$('text').value}
@@ -750,9 +825,19 @@ const msg=t=>$('msg').textContent=t;
 async function takePic(file){if(!file)return;msg('Перевожу в контур…');
  try{const img=await loadImg(file);uploaded={img,name:file.name.replace(/\.[^.]+$/,'')};readUI();S.pic='up';S.inv=false;S.thr=128;syncUI();retrace(true)}
  catch(err){msg('Не получилось: '+err.message)}}
-function retrace(force){if(!uploaded)return;readUI();uploaded.tr=traceImg(uploaded.img,S.thr,S.inv);picCards();syncUI();
+function retrace(force){if(!uploaded)return;readUI();uploaded.tr=uploaded.photo?photoTag(uploaded.img,(S.thr-128)/128*.9):traceImg(uploaded.img,S.thr,S.inv);picCards();syncUI();
  if(!uploaded.tr){msg('На картинке не найдено тёмных областей — поменяйте порог или включите инверсию');}else msg('Картинка переведена в контур: '+uploaded.name);run()}
 $('fPic').onchange=e=>takePic(e.target.files[0]);
+async function takePhoto(file){if(!file)return;msg('Ищу жетон на фото…');
+ try{const img=await loadImg(file,1400);readUI();S.thr=128;S.inv=false;S.picBold=0;const tr=photoTag(img,0);
+  if(!tr)throw new Error('не удалось найти жетон — нужен контрастный фон (ткань, стол)');
+  uploaded={img,name:file.name.replace(/\.[^.]+$/,''),photo:true,tr};S.pic='up';S.weld=0;S.close=false;S.minHole=.1;S.deburr=.03;
+  if(tr.landscape!==(S.W>=S.H)){const t=S.W;S.W=S.H;S.H=t;S.holePos=tr.landscape?'left':'top';view=null}
+  picCards();syncUI();run();msg('Жетон распознан и переведён в вектор. Подправьте порог или толщину, если нужно.')}
+ catch(err){msg('Не получилось: '+err.message)}}
+$('fPhoto').onchange=e=>takePhoto(e.target.files[0]);
+{const el=$('dropPhoto');el.addEventListener('dragover',e=>{e.preventDefault();el.classList.add('on')});el.addEventListener('dragleave',()=>el.classList.remove('on'));
+ el.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();el.classList.remove('on');takePhoto(e.dataTransfer.files[0])})}
 $('fShape').onchange=async e=>{const f=e.target.files[0];if(!f)return;msg('Читаю форму…');
  try{const img=await loadImg(f),tr=traceImg(img,128,false);if(!tr)throw new Error('не найден контур');
   const t=op(CT.ctUnion,tr.polys.map(toC),null,true);let best=null;for(const n of t.Childs())if(!best||area(n.Contour())>area(best))best=n.Contour();
@@ -790,7 +875,7 @@ $('bDxf').onclick=async()=>{if(!R)return;const n=fname(),d=toDXF(R);if(dl)return
 $('bSvg').onclick=()=>{if(R)save(fname()+'.svg',toSVG(R),'image/svg+xml')};
 $('bPdf').onclick=()=>{if(R)save(fname()+'.pdf',toPDF(R,'Jeton'),'application/pdf')};
 
-window.__j={cleanPolys,get T3(){return T3},toSVG,build,toDXF,toPDF,get S(){return S},set S(v){S=v},syncUI,run,PRESETS,DEF,pics,traceImg,loadImg,takePic};
+window.__j={photoTag,takePhoto,cleanPolys,get T3(){return T3},toSVG,build,toDXF,toPDF,get S(){return S},set S(v){S=v},syncUI,run,PRESETS,DEF,pics,traceImg,loadImg,takePic};
 let sv=null;try{sv=JSON.parse(localStorage.getItem('jeton2'))}catch(e){}
 S=sv&&sv.v===6&&fonts[sv.font]&&sv.pic!=='up'&&sv.shape!=='custom'?{...DEF,...sv}:{...DEF,...PRESETS[2].s};
 syncUI();run();
